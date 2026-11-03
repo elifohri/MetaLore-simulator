@@ -1,1 +1,11 @@
---editable .
+-e .
+stable-baselines3==2.9.0
+gymnasium==0.29.1
+torch>=2.0,<3
+numpy>=1.26,<3
+pandas>=2.0,<4
+matplotlib>=3.8,<4
+tqdm>=4.66
+pygame
+shapely
+svgpath2mpl

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "model_file": "main_dynamic_ppo_best_199968_steps.zip",
+  "sha256": "d62e6993991311608fcfce688b46bb70b960cc72e8dd20c3854bd40e845a4029",
+  "selected_training_timesteps": 199968,
+  "source_final_training_timesteps": 1001472,
+  "base_reward": {
+    "eta": 0.8,
+    "c2": -1.0
+  },
+  "training_load": {
+    "ue_range": [4, 80, 2],
+    "sensor_range": [4, 40, 2],
+    "episode_steps": 1000,
+    "load_hold_steps": 50
+  },
+  "base_station": {
+    "bandwidth_hz": 600000000.0,
+    "compute_capacity": 800.0
+  },
+  "checkpoint_environment": {
+    "python": "3.13.5",
+    "stable_baselines3": "2.9.0",
+    "torch": "2.12.1+cu130",
+    "gymnasium": "0.29.1",
+    "numpy": "2.5.1",
+    "gpu_enabled": false
+  },
+  "verification": "The selected model and main_dynamic_ppo_199968_steps.zip had identical SHA-256 hashes."
+}

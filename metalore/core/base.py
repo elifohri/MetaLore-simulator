@@ -15,7 +15,7 @@ from metalore.config.default import default_config, merge_config
 from metalore.core.entities.base_station import BaseStation
 from metalore.core.entities.user_equipment import UserEquipment
 from metalore.core.entities.sensor import Sensor
-from metalore.core.jobs import JobGenerator, JobTracker, transmit, process
+from metalore.core.jobs import JobGenerator, JobTracker, transmit
 from metalore.core.metrics import MetricsTracker
 from metalore.utils.utility import BoundedLogUtility
 from metalore.visualization.renderer import Renderer
@@ -97,8 +97,21 @@ class MetaLoreEnv(gymnasium.Env):
         self.movement_sensor = env_config['movement_sensor'](**env_params)
         self.channel = env_config['channel'](**env_params)
         self.association = env_config['association'](**env_params)
-        self.scheduler_ue = env_config['scheduler_ue'](**env_params)
-        self.scheduler_sensor = env_config['scheduler_sensor'](**env_params)
+        self.scheduler_ue = env_config['scheduler_ue'](
+            **env_params, **config.get('scheduler_ue_params', {})
+        )
+        self.scheduler_sensor = env_config['scheduler_sensor'](
+            **env_params, **config.get('scheduler_sensor_params', {})
+        )
+        # MEC schedulers operate inside the PPO UE-vs-sensor compute split.
+        # They do not change the PPO action space; they only choose which jobs
+        # inside each class queue receive CPU first.
+        self.mec_scheduler_ue = env_config['mec_scheduler_ue'](
+            **env_params, **config.get('mec_scheduler_ue_params', {})
+        )
+        self.mec_scheduler_sensor = env_config['mec_scheduler_sensor'](
+            **env_params, **config.get('mec_scheduler_sensor_params', {})
+        )
         self.logger = env_config['logger']()
         self.utility = BoundedLogUtility()
         self.metrics = MetricsTracker()
@@ -145,6 +158,8 @@ class MetaLoreEnv(gymnasium.Env):
         self.association.reset()
         self.scheduler_ue.reset()
         self.scheduler_sensor.reset()
+        self.mec_scheduler_ue.reset()
+        self.mec_scheduler_sensor.reset()
         self.utility.reset()
         self.metrics.reset()
 
@@ -206,44 +221,75 @@ class MetaLoreEnv(gymnasium.Env):
         self.association.update_association(self.stations, active_users, active_sensors)
         self.validate_connections()
 
-        # Apply action and allocate bandwidth among entities
+        # Apply the PPO action.  PPO still decides only the UE-vs-sensor class
+        # splits; per-device scheduling happens after current-step arrivals are
+        # visible in the queues.
         bw_split, comp_split = self.handler.action(self, actions)
-        self.allocate_bandwidth(bw_split)
+        self.last_bw_split = bw_split
+        self.last_comp_split = comp_split
 
         ###################################
         # TRANSFER AND PROCESSING LOGIC
         ###################################
 
-        # 1. Begin tracking this step's job events
+        # 1. Begin tracking this step's job events.
         self.job_tracker.begin_step()
 
-        # 2. Generate new jobs for all active entities
+        # 2. Generate current-step UE and sensor jobs first.  This is important
+        # for the load-aware radio scheduler: it must see the data that is
+        # actually waiting *before* it decides how to split this step's class
+        # bandwidth.  Newly generated jobs were already eligible for same-step
+        # transmission in the original simulator; this only moves the scheduler
+        # decision so it can observe them.
         for ue in self.active_ues:
             if self.job_generator.should_generate(ue.DEVICE_TYPE):
                 nearest_sensor = self.association.get_nearest_sensor(ue)
-                job = self.job_generator.generate(ue, self.time, nearest_sensor_id=nearest_sensor.id if nearest_sensor else None)
+                job = self.job_generator.generate(
+                    ue,
+                    self.time,
+                    nearest_sensor_id=nearest_sensor.id if nearest_sensor else None,
+                )
                 self.job_tracker.on_generated(job)
 
         for sensor in self.active_sensors:
-            job = self.job_generator.generate(sensor, self.time, nearest_sensor_id=None)
-            self.job_tracker.on_generated(job)
+            if self.time % sensor.update_interval == 0:
+                job = self.job_generator.generate(
+                    sensor, self.time, nearest_sensor_id=None
+                )
+                self.job_tracker.on_generated(job)
 
-        # 3. Transmit from entity tx queues → move completed jobs to BS proc queues
+        # 3. Split the PPO-defined UE and sensor radio pools among individual
+        # devices using their *current* queued bits plus small age protection.
+        self.allocate_bandwidth(bw_split)
+
+        # 4. Transmit from entity tx queues → move completed jobs to BS proc queues
         for (bs, entity), rate in chain(self.datarates_ue.items(), self.datarates_sensor.items()):
             bits_sent, done = transmit(entity.tx_queue, rate, timestep=self.time)
             self.job_tracker.on_transmitted((entity.DEVICE_TYPE, entity.id), done, bits_sent)
             for job in done:
                 bs.proc_queues[job.entity_type].enqueue(job)
         
-        # 4. Process jobs at MEC servers (comp_split divides compute between UE and sensor jobs)
+        # 5. Process jobs at MEC servers. PPO chooses the UE-vs-sensor
+        # compute split; the MEC schedulers decide which ready jobs inside each
+        # class queue consume that budget first.
         for bs in self.stations.values():
-            cycles, done = process(bs.proc_queues[UserEquipment.DEVICE_TYPE], bs.compute_capacity * comp_split, timestep=self.time,
-                ready_fn=lambda job: self.job_tracker.sensor_latest_processed_job.get(job.nearest_sensor_id) is not None)
+            cycles, done = self.mec_scheduler_ue.process(
+                bs.proc_queues[UserEquipment.DEVICE_TYPE],
+                bs.compute_capacity * comp_split,
+                timestep=self.time,
+                ready_fn=lambda job: self.job_tracker.sensor_latest_processed_job.get(
+                    job.nearest_sensor_id
+                ) is not None,
+            )
             self.job_tracker.on_processed(done, cycles)
             for job in done:
                 self.job_tracker.update_ue_sensor_sync(job)
 
-            cycles, done = process(bs.proc_queues[Sensor.DEVICE_TYPE], bs.compute_capacity * (1 - comp_split), timestep=self.time)
+            cycles, done = self.mec_scheduler_sensor.process(
+                bs.proc_queues[Sensor.DEVICE_TYPE],
+                bs.compute_capacity * (1 - comp_split),
+                timestep=self.time,
+            )
             self.job_tracker.on_processed(done, cycles)
             for job in done:
                 self.job_tracker.update_ue_sensor_sync(job)
@@ -356,7 +402,10 @@ class MetaLoreEnv(gymnasium.Env):
             connected_ues = sorted(self.association.get_connected_ues(bs), key=lambda e: e.id)
             connected_sensors = sorted(self.association.get_connected_sensors(bs), key=lambda e: e.id)
 
-            # Schedule bandwidth allocation
+            # PPO chooses the UE-vs-sensor class split. The proposed scheduler
+            # only divides each class pool among its individual devices.
+            self.scheduler_ue.set_context(timestep=self.time, channel=self.channel)
+            self.scheduler_sensor.set_context(timestep=self.time, channel=self.channel)
             ue_allocations = self.scheduler_ue.share(bs, connected_ues, bw_ue)
             sensor_allocations = self.scheduler_sensor.share(bs, connected_sensors, bw_sensor)
 

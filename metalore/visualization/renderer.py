@@ -7,7 +7,7 @@ Provides visualization using matplotlib and pygame.
 import string
 import numpy as np
 import pygame
-from matplotlib import cm
+from matplotlib import colormaps
 import matplotlib.pyplot as plt
 import matplotlib.patheffects as pe
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
@@ -29,7 +29,7 @@ class Renderer:
         self.mb_isolines = None
 
         # Cached colormap and normalizer
-        self.colormap = cm.get_cmap("RdYlGn")
+        self.colormap = colormaps.get_cmap("RdYlGn")
         self.unorm = plt.Normalize(lower, upper)
 
 

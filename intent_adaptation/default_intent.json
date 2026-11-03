@@ -1,0 +1,16 @@
+{
+  "name": "simple_load_aware_metaLore",
+  "base_station": {
+    "bandwidth_hz": 600000000.0,
+    "compute_capacity": 800.0,
+    "practical_supported_total_devices": 100,
+    "pool_max_ues": 100,
+    "pool_max_sensors": 50,
+    "train_max_ues": 80,
+    "train_max_sensors": 40
+  },
+  "base_reward": {
+    "eta": 0.8,
+    "c2": -1.0
+  }
+}

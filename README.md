@@ -1,171 +1,167 @@
-# MetaLore: Learning to Orchestrate the Metaverse
+# MetaLore — Load-aware radio and MEC scheduling
 
-![Python](https://img.shields.io/badge/python-3.9+-blue)
-![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Status](https://img.shields.io/badge/status-in--development-yellow)
+MetaLore with per-device load-aware radio and MEC resource allocation. The PPO-defined UE/sensor class splits are preserved, while each class pool is distributed between individual devices according to current workload.
 
-**MetaLore** is a simulation environment for exploring dynamic resource allocation in **smart city** and **metaverse**-applications. It models the interaction between mobile users, sensors, base stations and edge servers in a **sub-metaverse**, where efficient orchestration of limited communication and computational resources is critical for real-time synchronization between the physical and digital worlds.
+## What stays unchanged
 
-Built upon the [`mobile-env`](https://github.com/stefanbschneider/mobile-env) framework, MetaLore extends its capabilities to support **deep reinforcement learning (DRL)**-based control and **Age of Information (AoI)**-aware optimization.
+- the trained PPO checkpoint;
+- the 8-value observation and 2-value action spaces;
+- `rho_C`: PPO UE-vs-sensor **communication** split;
+- `rho_P`: PPO UE-vs-sensor **MEC compute** split;
+- physical BS bandwidth and MEC capacity;
+- traffic generation, channel model and KPI definitions;
+- completion, throughput, AoRI and AoSI acceptance targets.
 
+## Runtime order
 
-## Overview
+The scheduler must know what is waiting before it assigns radio bandwidth. The
+runtime order is therefore:
 
-In a smart city, mobile User Equipments (UEs) submit service requests that are offloaded to a nearby MEC server (hosted at a Base Station) for processing. At the same time, IoT sensors continuously collect environmental data used to maintain a live **digital twin** of the physical world.
-
-MetaLore simulates this system end-to-end:
-
-- UEs and sensors generate jobs, which are transmitted wirelessly to a BS.
-- The BS processes jobs using its MEC compute capacity.
-- UE jobs are only processed once the corresponding sensor data has arrived (synchronized processing).
-- An RL agent controls how bandwidth and compute resources are split between UEs and sensors at every timestep.
-- The reward function penalizes service latency and rewards fresh, synchronized sensor data delivery.
-
-<center>
-  <img src="MetaLore.png" alt="Description" width="600">
-</center>
-
-### Key Research Concepts
-
-MetaLore was developed as part of an ongoing PhD research project.
-It focuses on real-time synchronization and resource allocation in smart city environments. Using reinforcement learning, the system learns to adaptively manage heterogeneous traffic demands and maintain digital twin synchronization in dynamic network conditions.
-
-
-| Concept | Description |
-|---|---|
-| **Age of Request Information (AoRI)** | End-to-end latency: from service request generation at the UE to completion at the MEC server |
-| **Age of Sensor Information (AoSI)** | Staleness of sensor data relative to the time a UE service request was generated |
-| **Digital twin synchronization** | Sensors maintain a real-time model of the physical environment for UE service requests |
-| **Multi-Objective Optimization** | Balances throughput, latency and synchronization accuracy through a DRL reward function |
-| **DRL Integration** | Fully compatible with Gymnasium and Stable-Baselines3, with native support for Proximal Policy Optimization (PPO) |
-| **Visualizations & Evaluation Tools** | Built-in tools for monitoring queue dynamics, AoI metrics and policy performance |
-
-
-## Installation
-
-**Prerequisites:** Python 3.9+ and pip must be installed on your system. If you don't have Python, download it from [python.org](https://www.python.org/downloads/) or install it via your package manager (e.g. `brew install python` on macOS, `apt install python3` on Ubuntu).
-
-```bash
-git clone https://github.com/elifohri/MetaLore-simulator
-cd metalore
-pip install -e .
+```text
+1. update associations
+2. PPO action -> rho_C, rho_P
+3. generate current-step UE/sensor jobs
+4. inspect current TX queues
+5. split radio bandwidth per device
+6. transmit jobs
+7. move transmitted jobs to MEC queues
+8. inspect ready MEC work
+9. split computation per device and process jobs
 ```
 
-**Dependencies:** `gymnasium`, `numpy`, `pandas`, `matplotlib`, `pygame`, `shapely`, `svgpath2mpl`
+New jobs were already eligible for same-step transmission in the original
+simulator. The change is that the load-aware scheduler now sees those arrivals
+before deciding the per-device shares.
 
-> To run the example notebooks, also install Jupyter: `pip install jupyter`
+## Radio scheduler
 
+PPO first defines the two class pools:
 
-## Quick Start
-
-### Using a pre-registered environment
-
-```python
-import gymnasium
-import metalore  # triggers environment registration
-
-env = gymnasium.make("metalore-single_cell-smart_city-default-v0")
-obs, info = env.reset()
-
-for _ in range(100):
-    action = env.action_space.sample()   # random agent
-    obs, reward, terminated, truncated, info = env.step(action)
-    if terminated or truncated:
-        obs, info = env.reset()
-
-env.close()
+```text
+UE bandwidth     = rho_C * BS bandwidth
+Sensor bandwidth = (1-rho_C) * BS bandwidth
 ```
 
-### Using a custom configuration
+Inside each class, only devices with data waiting are active in the scheduler.
+For device `i`:
 
-```python
-from metalore.scenarios.single_cell import SingleCellEnv
-from metalore.config import default_config, merge_config
-
-config = default_config()
-config = merge_config(config, {
-    "environment": {
-        "num_ues": 10,
-        "num_sensors": 5,
-        "max_steps": 200,
-    },
-    "bs": {
-        "bandwidth": 200e6,         # 200 MHz
-        "compute_capacity": 2e9,    # 2 GHz
-    },
-    "reward": {
-        "e2e_delay_threshold": 3.0,
-    },
-})
-
-env = SingleCellEnv(config=config)
-obs, info = env.reset()
+```text
+radio_score_i = 1.00 * normalized(queued_bits_i)
+                + 0.25 * normalized(oldest_TX_job_age_i)
 ```
 
+- **queued bits are the main signal**;
+- the smaller age term protects old requests/updates from starvation;
+- 10% of the active-device equal share is used as a fairness floor;
+- devices with empty TX queues receive zero bandwidth for that step;
+- the rest of the class pool is distributed in proportion to the scores.
 
-## Pre-configured Environments
+This is more accurate than counting jobs because two jobs can have very
+different data sizes.
 
-| Environment ID | BSs | UEs | Sensors | Description |
-|---|---|---|---|---|
-| `metalore-single_cell-smart_city-default-v0` | 1 | 3 | 3 | Default small scenario |
-| `metalore-single_cell-smart_city-small-v0` | 1 | 5 | 8 | Small-scale scenario |
-| `metalore-single_cell-smart_city-large-v0` | 1 | 20 | 10 | Large-scale scenario |
-| `metalore-multi_cell-smart_city-default-v0` | 3 | 15 | 20 | Multi-cell scenario |
+## MEC scheduler
 
+PPO first defines:
 
-## Contributing
-
-### Development Team: 
-- [@elifohri](https://github.com/elifohri)
-
-We welcome any contributions to the MetaLore Simulator. It can be adding new features, refining existing functionalities, resolving bugs or improving documentation.
-
-### Citation:
-
-If you use `MetaLore` simulator in your work, please cite our paper: [paper in PDF](https://arxiv.org/abs/2510.25705)
-
-```
-@misc{ohri2025metalorelearningorchestratecommunication,
-      title={MetaLore: Learning to Orchestrate Communication and Computation for Metaverse Synchronization}, 
-      author={Elif Ebru Ohri and Qi Liao and Anastasios Giovanidis and Francesca Fossati and Nour-El-Houda Yellas},
-      year={2025},
-      eprint={2510.25705},
-      archivePrefix={arXiv},
-      primaryClass={cs.NI},
-      url={https://arxiv.org/abs/2510.25705}, 
-}
+```text
+UE compute     = rho_P * MEC capacity
+Sensor compute = (1-rho_P) * MEC capacity
 ```
 
+Only **ready** jobs are considered. For every source device:
 
-### How to contribute:
+```text
+mec_score_i = 1.00 * normalized(ready_CPU_cycles_i)
+              + 0.25 * normalized(oldest_ready_job_age_i)
+```
 
-**1. Fork the Repository:** Start by creating a fork of this repository to your GitHub account.
+- **ready CPU-cycle backlog is the main signal**;
+- the age term is only a delay/freshness safeguard;
+- a 10% fairness floor is kept among devices that have ready work;
+- inside one device, ready jobs are served oldest-first;
+- an unready UE request waiting for its sensor context is skipped, so it cannot
+  head-of-line block ready work from other devices;
+- unused compute from a device with too little work is redistributed once.
 
-**2. Create a Feature Branch:** Work on your changes in a dedicated feature branch to keep development organized.
+## Dynamic experiment
 
-**3. Submit a Pull Request (PR):** Once your changes are ready, submit a PR describing the enhancement, fix or addition.
+The default configuration runs 20 independent UE/sensor loads, with at most 100
+combined devices. Each load is evaluated in a fresh environment, matching the
+original evaluation style; backlog from one load does not contaminate the next.
 
-We value well-documented and tested contributions that align with the project's goals and coding standards.
+Main outputs:
 
-### Feature Your Project
+- `phase_summary.csv`
+- `window_metrics.csv`
+- `final_report.md`
+- `plots/dynamic_load.png`
+- `plots/kpis.png`
+- `plots/ppo_splits.png`
+- `plots/queue_backlog.png`
 
-If you use MetaLore Simulator in your research, please let us know and we will feature your project. For any questions, feedback or ideas feel free to open an issue.
+## Run
 
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python run.py
+```
 
-## Acknowledgements
+## Baseline comparison
 
-MetaLore is a collaborative project between the LIP6 lab at Sorbonne University and Nokia Germany.
+`run_config_baseline.json` uses the same PPO, loads and physical resources but
+restores:
 
-This project was developed using the `mobile-env` codebase. We extend our gratitude to the `mobile-env` team for their foundational work in mobile network simulation, which served as an important starting point for this project.
-If you'd like to reference the original work, please see their [paper in PDF](https://ris.uni-paderborn.de/download/30236/30237/author_version.pdf).
+```text
+radio = resource_fair
+MEC   = fifo
+```
 
-For more information on mobile-env, visit their [GitHub repository](https://github.com/stefanbschneider/mobile-env).
+That gives the clean comparison needed for the report: only the intra-class
+scheduler changes.
 
-For questions or further information, please feel free to contact elif-ebru.ohri@lip6.fr or open an issue on this repository.
+## Report / thesis plots
 
-## License
+A separate script, `plot_report_figures.py`, creates report-ready figures in the
+same style as the earlier MetaLore evaluation figures without changing the
+simulator.
 
-This project is licensed under the [MIT License](LICENSE).
+For the newest completed run:
 
-## References
-* S. Schneider, S. Werner, R. Khalili, A. Hecker, and H. Karl, “mobile-env: An open platform for reinforcement learning in wireless mobile networks,” in Network Operations and Management Symposium (NOMS). IEEE/IFIP, 2022.
+```powershell
+python plot_report_figures.py
+```
+
+Or select a run explicitly:
+
+```powershell
+python plot_report_figures.py --run-dir runs\dynamic_load_aware_YYYYMMDD_HHMMSS
+```
+
+To compare the original `ResourceFair + FIFO` baseline with the proposed
+load-aware schedulers, first run the baseline using `run_config_baseline.json`,
+then provide both run directories:
+
+```powershell
+python plot_report_figures.py `
+  --run-dir runs\dynamic_load_aware_YYYYMMDD_HHMMSS `
+  --baseline-run-dir runs\dynamic_baseline_YYYYMMDD_HHMMSS
+```
+
+Generated figures include:
+
+- `01_dynamic_overview.png`: dynamic UE/sensor load plus normalized KPI compliance;
+- `02_dynamic_kpis.png`: completion, throughput, AoRI and AoSI with target lines;
+- `03_ppo_resource_actions.png`: original PPO `rho_C` and `rho_P` decisions;
+- `04_queue_backlog.png`: UE/sensor TX and MEC queues;
+- `05_phase_XX_validation.png`: detailed report panel for one selected phase;
+- `06_phase_summary_and_bottleneck.png`: load, pass/fail outcome and TX-vs-MEC backlog;
+- `07_baseline_vs_loadaware_kpis.png`: created when a baseline run is supplied;
+- `08_baseline_vs_loadaware_queues.png`: baseline/proposed queue comparison;
+- `09_per_device_scheduler_validation.png`: created automatically if a compatible
+  `device_trace.csv` or `per_device_trace.csv` exists.
+
+Use `--phase N` to choose the phase displayed in the detailed validation figure.
+Without it, the script automatically selects a representative phase near the
+median total load.

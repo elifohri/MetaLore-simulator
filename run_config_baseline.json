@@ -1,0 +1,37 @@
+{
+  "mode": "dynamic",
+  "num_ues": 57,
+  "num_sensors": 20,
+  "device": "cpu",
+  "targets": {
+    "job_completion_rate_min": 0.98,
+    "throughput_jobs_per_step_min": 20.0,
+    "mean_aori_max": 1.8,
+    "mean_aosi_max": 2.5
+  },
+  "operator_priority": [
+    "mean_aori",
+    "mean_aosi",
+    "job_completion_rate",
+    "throughput_jobs_per_step"
+  ],
+  "scheduler": {
+    "radio_profile": "resource_fair",
+    "mec_profile": "fifo",
+    "radio_parameters": {},
+    "mec_parameters": {}
+  },
+  "dynamic": {
+    "max_total_devices": 100,
+    "min_ues": 20,
+    "max_ues": 80,
+    "min_sensors": 10,
+    "max_sensors": 40,
+    "number_of_phases": 20,
+    "phase_steps": 5000,
+    "monitor_window_steps": 500,
+    "sampling": "balanced_total_load",
+    "random_seed": 0,
+    "continue_after_failure": true
+  }
+}
