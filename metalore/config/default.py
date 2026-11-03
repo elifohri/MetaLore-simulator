@@ -12,7 +12,6 @@ from metalore.core.channels.okumura_hata import OkumuraHata
 from metalore.core.association.closest import ClosestAssociation
 from metalore.core.schedulers.resource_fair import ResourceFair
 from metalore.core.schedulers.round_robin import RoundRobin
-from metalore.core.jobs.mec_scheduler import MECFifoScheduler
 from metalore.handlers.smart_city import SmartCityHandler
 from metalore.utils.logger import SimulationLogger
 
@@ -35,8 +34,6 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "association": ClosestAssociation,
         "scheduler_ue": ResourceFair,
         "scheduler_sensor": ResourceFair,
-        "mec_scheduler_ue": MECFifoScheduler,
-        "mec_scheduler_sensor": MECFifoScheduler,
         "handler": SmartCityHandler,
         "logger": SimulationLogger,
     },

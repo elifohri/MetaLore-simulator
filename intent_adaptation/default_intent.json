@@ -1,16 +1,100 @@
 {
-  "name": "simple_load_aware_metaLore",
-  "base_station": {
-    "bandwidth_hz": 600000000.0,
-    "compute_capacity": 800.0,
-    "practical_supported_total_devices": 100,
-    "pool_max_ues": 100,
-    "pool_max_sensors": 50,
-    "train_max_ues": 80,
-    "train_max_sensors": 40
-  },
-  "base_reward": {
-    "eta": 0.8,
-    "c2": -1.0
-  }
+    "schema_version":  6,
+    "name":  "stable_service_40ue_20sensor",
+    "description":  "For one 600 MHz base station with compute capacity 800 serving 40 UEs and 20 sensors, process at least 99% of generated jobs at 47 jobs per simulator step or more, keep mean AoRI at or below 4 timesteps and mean AoSI at or below 6 timesteps.",
+    "operator_priority":  [
+                              "job_completion_rate",
+                              "throughput_jobs_per_step",
+                              "mean_aori",
+                              "mean_aosi"
+                          ],
+    "base_station":  {
+                         "bandwidth_hz":  600000000.0,
+                         "compute_capacity":  800.0,
+                         "practical_supported_total_devices":  80,
+                         "pool_max_ues":  100,
+                         "pool_max_sensors":  50,
+                         "train_max_ues":  80,
+                         "train_max_sensors":  40
+                     },
+    "load":  {
+                 "num_ues":  40,
+                 "num_sensors":  20
+             },
+    "targets":  {
+                    "job_completion_rate_min":  0.99,
+                    "throughput_jobs_per_step_min":  47.0,
+                    "mean_aori_max":  4.0,
+                    "mean_aosi_max":  6.0
+                },
+    "metric_weights":  {
+                           "job_completion_rate":  0.3,
+                           "throughput_jobs_per_step":  0.15,
+                           "mean_aori":  0.35,
+                           "mean_aosi":  0.2
+                       },
+    "base_reward":  {
+                        "eta":  0.8,
+                        "c2":  -1.0
+                    },
+    "allowed_reward":  {
+                           "eta_min":  0.1,
+                           "eta_max":  0.9,
+                           "c2_min":  -5.0,
+                           "c2_max":  -1.0,
+                           "max_eta_delta_from_base":  0.7,
+                           "max_c2_delta_from_base":  4.0
+                       },
+    "retrieval":  {
+                      "top_k_for_llm":  12,
+                      "minimum_rows":  12,
+                      "candidate_shortlist_size":  10,
+                      "static_neighbors_per_pair":  5,
+                      "static_load_bandwidth":  0.75,
+                      "dynamic_load_bandwidth":  0.35,
+                      "qwen_repair_attempts":  3,
+                      "qwen_static_loads_for_llm":  1,
+                      "qwen_dynamic_rows_for_llm":  10,
+                      "llm_context_tokens":  16384,
+                      "qwen_local_eta_delta":  0.1,
+                      "qwen_local_c2_delta":  0.5,
+                      "qwen_stalled_eta_delta":  0.1
+                  },
+    "candidate_budget":  5,
+    "fine_tuning":  {
+                        "timesteps":  100000,
+                        "num_envs":  4,
+                        "device":  "cpu",
+                        "episode_steps":  1000,
+                        "load_hold_steps":  50,
+                        "target_phase_fraction":  1.0,
+                        "neighbor_ue_delta":  4,
+                        "neighbor_sensor_delta":  4,
+                        "checkpoint_every":  10000,
+                        "checkpoint_eval_episodes":  5,
+                        "reset_optimizer":  true,
+                        "seed":  15555,
+                        "learning_rate":  0.0001,
+                        "n_steps":  1024,
+                        "batch_size":  256,
+                        "gamma":  0.995,
+                        "clip_range":  0.1,
+                        "ent_coef":  0.005
+                    },
+    "evaluation":  {
+                       "episodes":  5,
+                       "episode_steps":  1000,
+                       "load_hold_steps":  50,
+                       "seed":  25555
+                   },
+    "selection":  {
+                      "operational_validity_metrics":  [
+                                                               "job_completion_rate"
+                                                           ],
+                      "evaluate_candidates_if_baseline_satisfies":  false,
+                      "primary_metric":  "mean_aori",
+                      "minimum_primary_improvement_fraction":  0.02,
+                      "maximum_completion_drop_from_baseline":  0.005,
+                      "maximum_throughput_drop_fraction_from_baseline":  0.01
+                  }
 }

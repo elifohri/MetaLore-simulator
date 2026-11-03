@@ -1,11 +1,10 @@
 -e .
 stable-baselines3==2.9.0
 gymnasium==0.29.1
-torch>=2.0,<3
-numpy>=1.26,<3
-pandas>=2.0,<4
-matplotlib>=3.8,<4
+torch>=2.12,<2.14
+numpy>=2.4,<3
+pandas>=3.0,<4
+matplotlib>=3.10,<4
+requests>=2.31,<3
 tqdm>=4.66
-pygame
-shapely
-svgpath2mpl
+rich>=13.9

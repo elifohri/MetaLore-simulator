@@ -34,21 +34,6 @@ class JobQueue:
         """Discard all pending jobs."""
         self._q.clear()
 
-    def items(self):
-        """Return a snapshot of queued jobs in their current order.
-
-        Schedulers use the snapshot for read-only ranking. Returning a list keeps
-        the internal deque encapsulated and avoids mutating it during iteration.
-        """
-        return list(self._q)
-
-    def remove(self, job: Job) -> None:
-        """Remove one specific queued job.
-
-        This is used by priority MEC schedulers after a non-head job completes.
-        """
-        self._q.remove(job)
-
     @property
     def length(self) -> int:
         """Number of jobs in the queue."""

@@ -1,0 +1,13 @@
+{
+  "clean_sha256": "b40fb5a7035dfc1b4d9a7cfeaf3a84046a48b39da2eb7daedfd8b48512b7aae3",
+  "dataset_file": "static_experiments_2209.json",
+  "filter": "status == done; required KPI fields numeric; eta in [0.1,0.9]; C2 in [-5,-1]; last duplicate per (num_ues,num_sensors,eta,C2)",
+  "record_type": "dataset_manifest",
+  "records": 2209,
+  "schema_version": 1,
+  "source_file": "results_final.json",
+  "source_sha256": "612d36a57e3d9220c378475eac23518be7d5f4b2b1830f28e8cfa9960c46708d",
+  "source_total_records": 2228,
+  "target_40ue_20sensor_rows": 45,
+  "unique_loads": 50
+}

@@ -487,8 +487,6 @@ def build_dynamic_config(
     pool_max_sensors: int,
     fixed_target: Optional[Tuple[int, int]] = None,
     fixed_schedule: Optional[Sequence[Tuple[int, int]]] = None,
-    bandwidth_hz: float = BS_BANDWIDTH_HZ,
-    compute_capacity: float = BS_COMPUTE_CAPACITY,
 ) -> Dict[str, Any]:
     config = default_config()
     config["environment"].update(
@@ -506,8 +504,8 @@ def build_dynamic_config(
     config["bs"].update(
         {
             "positions": [BS_POSITION],
-            "bandwidth": float(bandwidth_hz),
-            "compute_capacity": float(compute_capacity),
+            "bandwidth": BS_BANDWIDTH_HZ,
+            "compute_capacity": BS_COMPUTE_CAPACITY,
         }
     )
     config["reward"].update(

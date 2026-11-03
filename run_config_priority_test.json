@@ -1,0 +1,59 @@
+{
+    "mode": "dynamic",
+    "num_ues": 50,
+    "num_sensors": 20,
+    "operator_priority": [
+        "mean_aori",
+        "mean_aosi",
+        "job_completion_rate",
+        "throughput_jobs_per_step"
+    ],
+    "operational_validity_metrics": [
+        "job_completion_rate"
+    ],
+    "targets": {
+        "job_completion_rate_min": 0.98,
+        "throughput_jobs_per_step_min": 20.0,
+        "mean_aori_max": 1.8,
+        "mean_aosi_max": 2.5
+    },
+    "max_candidates": 2,
+    "ollama_model": "qwen3:4b",
+    "progress_bar": true,
+    "allow_deterministic_fallback": true,
+    "fine_tuning": {
+        "timesteps": 60000,
+        "n_steps": 1000,
+        "batch_size": 256,
+        "learning_rate": 0.0001,
+        "gamma": 0.995,
+        "gae_lambda": 0.95,
+        "clip_range": 0.1,
+        "ent_coef": 0.005,
+        "n_epochs": 10,
+        "checkpoint_every": 5000,
+        "checkpoint_eval_episodes": 5,
+        "reward_shaping": {
+            "completion_bonus": 1.0,
+            "aori_excess_penalty": 2.0,
+            "aosi_excess_penalty": 2.0,
+            "backlog_penalty": 0.25,
+            "pending_ue_age_penalty": 4.0,
+            "pending_aosi_penalty": 2.0
+        }
+    },
+    "dynamic": {
+        "max_total_devices": 80,
+        "fixed_sensors": 20,
+        "min_ues": 50,
+        "max_ues": 55,
+        "number_of_phases": 1,
+        "random_seed": 0,
+        "carry_forward_accepted_policy": true,
+        "continue_after_failure": true
+    },
+    "feasibility": {
+        "episodes": 2,
+        "confirmation_episodes": 5
+    }
+}

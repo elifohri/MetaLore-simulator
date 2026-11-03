@@ -1,46 +1,59 @@
 {
-  "mode": "dynamic",
-  "num_ues": 57,
-  "num_sensors": 20,
-  "device": "cpu",
-  "targets": {
-    "job_completion_rate_min": 0.98,
-    "throughput_jobs_per_step_min": 20.0,
-    "mean_aori_max": 1.8,
-    "mean_aosi_max": 2.5
-  },
-  "operator_priority": [
-    "mean_aori",
-    "mean_aosi",
-    "job_completion_rate",
-    "throughput_jobs_per_step"
-  ],
-  "scheduler": {
-    "radio_profile": "load_aware",
-    "mec_profile": "mec_load_aware",
-    "radio_parameters": {
-      "bits_weight": 1.0,
-      "age_weight": 0.25,
-      "floor_fraction": 0.1,
-      "sensor_age_multiplier": 1.0
+    "mode": "dynamic",
+    "num_ues": 50,
+    "num_sensors": 20,
+    "operator_priority": [
+        "mean_aori",
+        "mean_aosi",
+        "job_completion_rate",
+        "throughput_jobs_per_step"
+    ],
+    "operational_validity_metrics": [
+        "job_completion_rate"
+    ],
+    "targets": {
+        "job_completion_rate_min": 0.98,
+        "throughput_jobs_per_step_min": 20.0,
+        "mean_aori_max": 1.8,
+        "mean_aosi_max": 2.5
     },
-    "mec_parameters": {
-      "cycle_weight": 1.0,
-      "age_weight": 0.25,
-      "floor_fraction": 0.1
+    "max_candidates": 2,
+    "ollama_model": "qwen3:4b",
+    "progress_bar": true,
+    "allow_deterministic_fallback": true,
+    "fine_tuning": {
+        "timesteps": 60000,
+        "n_steps": 1000,
+        "batch_size": 256,
+        "learning_rate": 0.0001,
+        "gamma": 0.995,
+        "gae_lambda": 0.95,
+        "clip_range": 0.1,
+        "ent_coef": 0.005,
+        "n_epochs": 10,
+        "checkpoint_every": 5000,
+        "checkpoint_eval_episodes": 5,
+        "reward_shaping": {
+            "completion_bonus": 1.0,
+            "aori_excess_penalty": 2.0,
+            "aosi_excess_penalty": 2.0,
+            "backlog_penalty": 0.25,
+            "pending_ue_age_penalty": 4.0,
+            "pending_aosi_penalty": 2.0
+        }
+    },
+    "dynamic": {
+        "max_total_devices": 80,
+        "fixed_sensors": 20,
+        "min_ues": 45,
+        "max_ues": 55,
+        "number_of_phases": 100,
+        "random_seed": 0,
+        "carry_forward_accepted_policy": true,
+        "continue_after_failure": true
+    },
+    "feasibility": {
+        "episodes": 2,
+        "confirmation_episodes": 5
     }
-  },
-  "dynamic": {
-    "max_total_devices": 100,
-    "min_ues": 20,
-    "max_ues": 80,
-    "min_sensors": 10,
-    "max_sensors": 40,
-    "number_of_phases": 20,
-    "phase_steps": 5000,
-    "monitor_window_steps": 500,
-    "sampling": "balanced_total_load",
-    "random_seed": null,
-    "continue_after_failure": true
-  }
 }

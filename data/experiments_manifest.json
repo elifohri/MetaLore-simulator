@@ -1,0 +1,39 @@
+{
+  "authoritative_dataset": "data\\experiments.jsonl",
+  "clean_rows": 2638,
+  "duplicate_record_ids": 0,
+  "dynamic_evaluation_records": 429,
+  "eligible_for_candidate_evidence_records": 2638,
+  "eligible_for_retrieval_records": 2635,
+  "exact_target_dynamic_rows": 24,
+  "exact_target_generated_rows": 24,
+  "exact_target_historical_rows": 45,
+  "exact_target_rows": 69,
+  "exact_target_static_rows": 45,
+  "generated_records": 429,
+  "historical_records": 2209,
+  "invalid_numeric_rows": 0,
+  "invalid_range_rows": 0,
+  "loaded_at_utc": "2026-09-21T13:51:18.000926+00:00",
+  "original_rows": 2638,
+  "record_type_counts": {
+    "intent_fine_tune_evaluation": 429,
+    "static_reward_grid": 2209
+  },
+  "run_mode_counts": {
+    "forced_comparison": 3,
+    "operational": 426,
+    "static_grid": 2209
+  },
+  "schema_version": 2,
+  "source_path": "data\\experiments.jsonl",
+  "source_sha256": "2a17c35939727729242189b2b4635256f723ba1694bc9af580a36e3ab32ade1f",
+  "static_records": 2209,
+  "storage_model": "single_growing_jsonl",
+  "target_load": {
+    "num_sensors": 20,
+    "num_ues": 50
+  },
+  "total_records": 2638,
+  "updated_at_utc": "2026-09-21T13:51:18.002964+00:00"
+}
